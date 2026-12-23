@@ -342,6 +342,13 @@ function update(dt) {
     state.timeRemaining = Math.max(0, state.timeRemaining - dt);
     if (hudTime) {
       hudTime.textContent = formatTime(state.timeRemaining);
+      if (state.timeRemaining <= 10) {
+        hudTime.style.color = "#f87171";
+      } else if (state.timeRemaining <= 30) {
+        hudTime.style.color = "#fbbf24";
+      } else {
+        hudTime.style.color = "";
+      }
     }
     if (state.timeRemaining <= 0) {
       state.levelFailed = true;
