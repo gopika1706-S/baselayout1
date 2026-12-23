@@ -9,6 +9,7 @@ const levelCards = document.querySelectorAll(".level-card");
 const selectedLevelLabel = document.getElementById("selected-level-label");
 const hudLevel = document.getElementById("hud-level");
 const hudScore = document.getElementById("hud-score");
+const hudBonus = document.getElementById("hud-bonus");
 const buildingList = document.getElementById("building-list");
 const selectedBuildingLabel = document.getElementById("selected-building-label");
 const buildingInfo = document.getElementById("building-info");
@@ -338,11 +339,20 @@ function getActiveAdjacencyLinks() {
   return links;
 }
 
+const PLACEMENT_POINTS = 10;
+
 function recalculateScore() {
+  const placementPoints = state.placed.size * PLACEMENT_POINTS;
   const links = getActiveAdjacencyLinks();
-  state.score = links.reduce((sum, link) => sum + link.rule.points, 0);
+  const bonusPoints = links.reduce((sum, link) => sum + link.rule.points, 0);
+
+  state.score = placementPoints + bonusPoints;
+
   if (hudScore) {
     hudScore.textContent = String(state.score);
+  }
+  if (hudBonus) {
+    hudBonus.textContent = `+${bonusPoints}`;
   }
 }
 
