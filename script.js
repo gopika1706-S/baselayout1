@@ -123,7 +123,11 @@ const state = {
   hoverCell: null,
   placed: new Map(), // "col,row" -> { col, row, typeId }
   score: 0,
-  level1Completed: false,
+  levelCompleted: false,
+  levelFailed: false,
+  timeRemaining: null, // number in seconds for timed levels, null for unlimited
+  buildZone: null, // { minCol, maxCol, minRow, maxRow } or null for full grid
+  obstacles: new Set(), // "col,row" keys for blocked cells
   popups: [], // { x, y, text, color, timer, duration }
   warning: null, // { col, row, message, timer, duration }
   nodes: [
@@ -308,8 +312,33 @@ function resizeCanvas() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
+function formatTime(seconds) {
+  const s = Math.max(0, Math.ceil(seconds));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${m}:${String(rem).padStart(2, "0")}`;
+}
+
 function update(dt) {
   state.elapsed += dt;
+
+  // Countdown timer for timed levels (e.g., Level 2)
+  if (
+    state.mode === "playing" &&
+    state.timeRemaining !== null &&
+    !state.levelCompleted &&
+    !state.levelFailed
+  ) {
+    state.timeRemaining = Math.max(0, state.timeRemaining - dt);
+    if (hudTime) {
+      hudTime.textContent = formatTime(state.timeRemaining);
+    }
+    if (state.timeRemaining <= 0) {
+      state.levelFailed = true;
+      showEndOverlay(false);
+    }
+  }
+
   if (state.warning) {
     state.warning.timer -= dt;
     if (state.warning.timer <= 0) {
@@ -382,15 +411,51 @@ function updateTrainingGuide() {
 }
 
 const PLACEMENT_POINTS = 10;
-const LEVEL_1_TARGET = 100;
+const LEVEL_CONFIGS = {
+  1: { target: 100, timeLimit: null, zoneCols: null, zoneRows: null },
+  2: { target: 180, timeLimit: 90, zoneCols: 10, zoneRows: 6 },
+};
 
-function checkLevel1Completion() {
-  if (state.selectedLevel.id !== 1 || state.level1Completed) return;
-  if (state.score >= LEVEL_1_TARGET) {
-    state.level1Completed = true;
-    if (victoryTarget) victoryTarget.textContent = String(LEVEL_1_TARGET);
-    if (victoryScore) victoryScore.textContent = String(state.score);
-    if (victoryOverlay) victoryOverlay.classList.remove("hidden");
+function getLevelTarget(id) {
+  return LEVEL_CONFIGS[id]?.target ?? null;
+}
+
+function showEndOverlay(won) {
+  if (!victoryOverlay) return;
+  const { id } = state.selectedLevel;
+  const target = getLevelTarget(id) ?? 0;
+
+  const badge = victoryOverlay.querySelector(".victory-badge");
+  const title = victoryOverlay.querySelector(".victory-title");
+  const text = victoryOverlay.querySelector(".victory-text");
+
+  if (badge) badge.textContent = won ? "MISSION COMPLETE" : "TIME EXPIRED";
+  if (title) {
+    title.textContent = won ? `Level ${id} Cleared!` : `Level ${id} Failed`;
+  }
+  if (text) {
+    text.innerHTML = won
+      ? `You reached the target score of <strong>${target}</strong> with a final score of <strong class="accent">${state.score}</strong>.`
+      : `Time ran out at <strong class="accent">${state.score}</strong> / <strong>${target}</strong> points. Try again with tighter adjacency combos!`;
+  }
+  if (nextLevelBtn) {
+    if (won && id === 1) {
+      nextLevelBtn.querySelector("span").textContent = "Proceed to Level 2 →";
+    } else if (won && id === 2) {
+      nextLevelBtn.querySelector("span").textContent = "Replay Level 2 ↻";
+    } else {
+      nextLevelBtn.querySelector("span").textContent = "Retry Level " + id + " ↻";
+    }
+  }
+  victoryOverlay.classList.remove("hidden");
+}
+
+function checkLevelCompletion() {
+  const target = getLevelTarget(state.selectedLevel.id);
+  if (!target || state.levelCompleted || state.levelFailed) return;
+  if (state.score >= target) {
+    state.levelCompleted = true;
+    showEndOverlay(true);
   }
 }
 
@@ -410,8 +475,8 @@ function recalculateScore() {
 
   if (state.selectedLevel.id === 1) {
     updateTrainingGuide();
-    checkLevel1Completion();
   }
+  checkLevelCompletion();
 }
 
 function spawnBonusPopup(col, row, text, color) {
@@ -429,8 +494,15 @@ function cellKey(col, row) {
   return `${col},${row}`;
 }
 
+function isInsideBuildZone(col, row) {
+  if (!state.buildZone) return true;
+  const { minCol, maxCol, minRow, maxRow } = state.buildZone;
+  return col >= minCol && col <= maxCol && row >= minRow && row <= maxRow;
+}
+
 function isCellOccupied(col, row) {
-  return state.placed.has(cellKey(col, row));
+  const key = cellKey(col, row);
+  return state.placed.has(key) || state.obstacles.has(key);
 }
 
 function triggerWarning(col, row, message) {
@@ -633,16 +705,62 @@ function drawPlacedBuildings() {
   }
 }
 
+function drawBuildZone() {
+  if (!state.buildZone) return;
+  const { minCol, maxCol, minRow, maxRow } = state.buildZone;
+  const x = minCol * state.gridSize;
+  const y = minRow * state.gridSize;
+  const w = (maxCol - minCol + 1) * state.gridSize;
+  const h = (maxRow - minRow + 1) * state.gridSize;
+
+  ctx.save();
+  // Darken outside the restricted buildable zone
+  ctx.fillStyle = "rgba(4, 9, 18, 0.62)";
+  ctx.fillRect(0, 0, state.width, y);
+  ctx.fillRect(0, y + h, state.width, state.height - (y + h));
+  ctx.fillRect(0, y, x, h);
+  ctx.fillRect(x + w, y, state.width - (x + w), h);
+
+  // Highlighted zone border
+  ctx.strokeStyle = "rgba(56, 189, 248, 0.75)";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(x, y, w, h);
+
+  // Blocked obstacle cells inside the build zone
+  for (const key of state.obstacles) {
+    const [col, row] = key.split(",").map(Number);
+    const ox = col * state.gridSize;
+    const oy = row * state.gridSize;
+    ctx.fillStyle = "rgba(51, 65, 85, 0.85)";
+    ctx.fillRect(ox + 2, oy + 2, state.gridSize - 4, state.gridSize - 4);
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.45)";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(ox + 2, oy + 2, state.gridSize - 4, state.gridSize - 4);
+
+    // Subtle diagonal hazard cross
+    ctx.beginPath();
+    ctx.moveTo(ox + 10, oy + 10);
+    ctx.lineTo(ox + state.gridSize - 10, oy + state.gridSize - 10);
+    ctx.moveTo(ox + state.gridSize - 10, oy + 10);
+    ctx.lineTo(ox + 10, oy + state.gridSize - 10);
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.45)";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+  }
+
+  ctx.restore();
+}
+
 function drawHoverPreview() {
   if (state.mode !== "playing" || !state.hoverCell || !state.selectedBuilding) return;
   const { col, row } = state.hoverCell;
   const x = col * state.gridSize;
   const y = row * state.gridSize;
-  const occupied = isCellOccupied(col, row);
+  const invalid = !isInsideBuildZone(col, row) || isCellOccupied(col, row);
 
   ctx.save();
-  if (occupied) {
-    // Red invalid-placement indicator over occupied cell
+  if (invalid) {
+    // Red invalid-placement indicator over occupied or out-of-bounds cell
     ctx.fillStyle = "rgba(239, 68, 68, 0.28)";
     ctx.fillRect(x, y, state.gridSize, state.gridSize);
     ctx.strokeStyle = "#ef4444";
@@ -728,6 +846,7 @@ function draw() {
   drawGrid();
   drawRadar();
   drawTacticalNodes();
+  drawBuildZone();
   drawPlacedBuildings();
   drawAdjacencyLinks();
   drawHoverPreview();
@@ -764,23 +883,57 @@ levelCards.forEach((card) => {
   });
 });
 
+function setupBuildZoneForLevel(id) {
+  const cfg = LEVEL_CONFIGS[id];
+  state.obstacles.clear();
+
+  if (!cfg || !cfg.zoneCols || !cfg.zoneRows) {
+    state.buildZone = null;
+    return;
+  }
+
+  const totalCols = Math.max(cfg.zoneCols, Math.floor(state.width / state.gridSize));
+  const totalRows = Math.max(cfg.zoneRows, Math.floor(state.height / state.gridSize));
+  const minCol = Math.max(0, Math.floor((totalCols - cfg.zoneCols) / 2));
+  const minRow = Math.max(1, Math.floor((totalRows - cfg.zoneRows) / 2) - 1);
+  const maxCol = minCol + cfg.zoneCols - 1;
+  const maxRow = minRow + cfg.zoneRows - 1;
+
+  state.buildZone = { minCol, maxCol, minRow, maxRow };
+
+  if (id === 2) {
+    // Strategic obstacles inside Sector Bravo to make adjacency planning tougher
+    const midCol = Math.floor((minCol + maxCol) / 2);
+    const midRow = Math.floor((minRow + maxRow) / 2);
+    state.obstacles.add(cellKey(midCol, midRow));
+    state.obstacles.add(cellKey(midCol + 1, midRow));
+    state.obstacles.add(cellKey(minCol + 2, minRow + 1));
+    state.obstacles.add(cellKey(maxCol - 2, maxRow - 1));
+  }
+}
+
 function startLevel(level) {
   state.selectedLevel = level;
   state.mode = "playing";
   state.placed.clear();
   state.popups = [];
   state.warning = null;
-  state.level1Completed = false;
+  state.levelCompleted = false;
+  state.levelFailed = false;
 
   const { id, name, diff } = level;
+  const cfg = LEVEL_CONFIGS[id] || { target: null, timeLimit: null };
+  state.timeRemaining = cfg.timeLimit;
+  setupBuildZoneForLevel(id);
+
   hudLevel.textContent = `SECTOR ${String(id).padStart(2, "0")} · ${name.toUpperCase()}`;
   selectedLevelLabel.textContent = `Level ${id} · ${diff}`;
   if (hudTime) {
-    hudTime.textContent = id === 1 ? "NO LIMIT" : "FREE PLAY";
+    hudTime.textContent = cfg.timeLimit !== null ? formatTime(cfg.timeLimit) : "NO LIMIT";
   }
   if (hudTargetWrap && hudTarget) {
-    hudTargetWrap.style.display = id === 1 ? "" : "none";
-    hudTarget.textContent = String(LEVEL_1_TARGET);
+    hudTargetWrap.style.display = cfg.target ? "" : "none";
+    hudTarget.textContent = cfg.target ? String(cfg.target) : "";
   }
   if (trainingGuide) {
     trainingGuide.classList.toggle("hidden", id !== 1);
@@ -805,7 +958,11 @@ startBtn.addEventListener("click", () => {
 
 if (nextLevelBtn) {
   nextLevelBtn.addEventListener("click", () => {
-    startLevel({ id: 2, name: "Sector Bravo", diff: "Medium" });
+    if (state.levelCompleted && state.selectedLevel.id === 1) {
+      startLevel({ id: 2, name: "Sector Bravo", diff: "Medium" });
+    } else {
+      startLevel(state.selectedLevel);
+    }
   });
 }
 
@@ -847,10 +1004,15 @@ canvas.addEventListener("mouseleave", () => {
 });
 
 canvas.addEventListener("click", (e) => {
-  if (state.mode !== "playing" || !state.selectedBuilding) return;
+  if (state.mode !== "playing" || !state.selectedBuilding || state.levelFailed) return;
   const rect = canvas.getBoundingClientRect();
   const col = Math.floor((e.clientX - rect.left) / state.gridSize);
   const row = Math.floor((e.clientY - rect.top) / state.gridSize);
+
+  if (!isInsideBuildZone(col, row)) {
+    triggerWarning(col, row, "Outside buildable zone — place inside the highlighted grid");
+    return;
+  }
 
   if (isCellOccupied(col, row)) {
     triggerWarning(col, row, "Cell occupied — cannot place building here");
