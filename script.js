@@ -133,6 +133,7 @@ const state = {
   hoverCell: null,
   placed: new Map(), // "col,row" -> { col, row, typeId }
   score: 0,
+  spentPoints: 0,
   levelCompleted: false,
   levelFailed: false,
   timeRemaining: null, // number in seconds for timed levels, null for unlimited
@@ -493,12 +494,26 @@ function checkLevelCompletion() {
   }
 }
 
+const UPGRADE_COSTS = { 1: 40, 2: 75 }; // cost to upgrade from key -> key+1
+const MAX_BUILDING_LEVEL = 3;
+
+function getUpgradeMultiplier(level = 1) {
+  return 1 + (level - 1) * 0.5; // Lv1: 1.0x, Lv2: 1.5x, Lv3: 2.0x
+}
+
+function getEffectiveLinkPoints(link) {
+  const levelA = link.from.level || 1;
+  const levelB = link.to.level || 1;
+  const mult = Math.max(getUpgradeMultiplier(levelA), getUpgradeMultiplier(levelB));
+  return Math.round(link.rule.points * mult);
+}
+
 function recalculateScore() {
   const placementPoints = state.placed.size * PLACEMENT_POINTS;
   const links = getActiveAdjacencyLinks();
-  const bonusPoints = links.reduce((sum, link) => sum + link.rule.points, 0);
+  const bonusPoints = links.reduce((sum, link) => sum + getEffectiveLinkPoints(link), 0);
 
-  state.score = placementPoints + bonusPoints;
+  state.score = Math.max(0, placementPoints + bonusPoints - state.spentPoints);
 
   if (hudScore) {
     hudScore.textContent = String(state.score);
@@ -712,7 +727,7 @@ function drawAdjacencyLinks() {
     ctx.font = "700 9px system-ui, -apple-system, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(`+${rule.points}`, mx, my + 0.5);
+    ctx.fillText(`+${getEffectiveLinkPoints({ from, to, rule })}`, mx, my + 0.5);
     ctx.setLineDash([5, 4]);
     ctx.lineWidth = 2.5;
   }
@@ -744,7 +759,26 @@ function drawPlacedBuildings() {
   for (const b of state.placed.values()) {
     const x = b.col * state.gridSize;
     const y = b.row * state.gridSize;
+    const lvl = b.level || 1;
     drawBuilding(ctx, b.typeId, x, y, state.gridSize);
+
+    // Upgrade visual indicator: glowing border + level pips
+    if (lvl > 1) {
+      ctx.save();
+      ctx.strokeStyle = lvl === 3 ? "#fbbf24" : "#38bdf8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(x + 3, y + 3, state.gridSize - 6, state.gridSize - 6, 7);
+      ctx.stroke();
+
+      for (let i = 0; i < lvl; i++) {
+        ctx.fillStyle = lvl === 3 ? "#fbbf24" : "#7dd3fc";
+        ctx.beginPath();
+        ctx.arc(x + state.gridSize - 9 - i * 8, y + 9, 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
   }
 }
 
@@ -1006,6 +1040,7 @@ function startLevel(level) {
   state.selectedLevel = level;
   state.mode = "playing";
   state.placed.clear();
+  state.spentPoints = 0;
   state.popups = [];
   state.warning = null;
   state.levelCompleted = false;
@@ -1144,7 +1179,25 @@ canvas.addEventListener("click", (e) => {
   }
 
   if (isCellOccupied(col, row)) {
-    triggerWarning(col, row, "Cell occupied — cannot place building here");
+    const existing = state.placed.get(cellKey(col, row));
+    if (existing && e.shiftKey) {
+      const curLvl = existing.level || 1;
+      if (curLvl >= MAX_BUILDING_LEVEL) {
+        triggerWarning(col, row, "Building already at MAX level (Lv.3)");
+        return;
+      }
+      const cost = UPGRADE_COSTS[curLvl];
+      if (state.score < cost) {
+        triggerWarning(col, row, `Need ${cost} score to upgrade to Lv.${curLvl + 1}`);
+        return;
+      }
+      state.spentPoints += cost;
+      existing.level = curLvl + 1;
+      spawnBonusPopup(col, row, `★ Lv.${existing.level} (${getUpgradeMultiplier(existing.level)}× bonus)`, "#fbbf24");
+      recalculateScore();
+      return;
+    }
+    triggerWarning(col, row, existing ? "Cell occupied — Shift+Click to upgrade" : "Cell blocked — cannot place building here");
     return;
   }
 
