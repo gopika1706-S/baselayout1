@@ -346,6 +346,33 @@ function getActiveAdjacencyLinks() {
   return links;
 }
 
+function updateTrainingGuide() {
+  if (!trainingGuide) return;
+  const links = getActiveAdjacencyLinks();
+  const hasPlaced = state.placed.size > 0;
+  const hasHousePower = links.some(
+    (l) => l.rule.label === "Powered Home"
+  );
+  const hasFarmStorage = links.some(
+    (l) => l.rule.label === "Fresh Storage"
+  );
+
+  const setStep = (el, done) => {
+    if (!el) return;
+    el.classList.toggle("done", done);
+    const check = el.querySelector(".step-check");
+    if (check) check.textContent = done ? "✓" : "○";
+  };
+
+  setStep(stepFirst, hasPlaced);
+  setStep(stepHousePower, hasHousePower);
+  setStep(stepFarmStorage, hasFarmStorage);
+
+  if (trainingComplete) {
+    trainingComplete.classList.toggle("hidden", !(hasPlaced && hasHousePower && hasFarmStorage));
+  }
+}
+
 const PLACEMENT_POINTS = 10;
 
 function recalculateScore() {
@@ -360,6 +387,10 @@ function recalculateScore() {
   }
   if (hudBonus) {
     hudBonus.textContent = `+${bonusPoints}`;
+  }
+
+  if (state.selectedLevel.id === 1) {
+    updateTrainingGuide();
   }
 }
 
@@ -715,8 +746,21 @@ levelCards.forEach((card) => {
 
 startBtn.addEventListener("click", () => {
   state.mode = "playing";
+  state.placed.clear();
+  state.popups = [];
+  state.warning = null;
+
   const { id, name } = state.selectedLevel;
   hudLevel.textContent = `SECTOR ${String(id).padStart(2, "0")} · ${name.toUpperCase()}`;
+  if (hudTime) {
+    hudTime.textContent = id === 1 ? "NO LIMIT" : "FREE PLAY";
+  }
+
+  if (trainingGuide) {
+    trainingGuide.classList.toggle("hidden", id !== 1);
+  }
+
+  recalculateScore();
   menuOverlay.classList.add("hidden");
   hudOverlay.classList.remove("hidden");
 });
@@ -724,9 +768,18 @@ startBtn.addEventListener("click", () => {
 backBtn.addEventListener("click", () => {
   state.mode = "menu";
   state.hoverCell = null;
+  if (trainingGuide) {
+    trainingGuide.classList.add("hidden");
+  }
   hudOverlay.classList.add("hidden");
   menuOverlay.classList.remove("hidden");
 });
+
+if (trainingDismiss) {
+  trainingDismiss.addEventListener("click", () => {
+    trainingGuide.classList.add("hidden");
+  });
+}
 
 canvas.addEventListener("mousemove", (e) => {
   if (state.mode !== "playing") return;
