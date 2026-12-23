@@ -143,6 +143,7 @@ const state = {
   buildZone: null, // { minCol, maxCol, minRow, maxRow } or null for full grid
   obstacles: new Set(), // "col,row" keys for static blocked cells
   movingBlockers: [], // [{ startCol, endCol, startRow, endRow, speed, phase, curCol, curRow }]
+  ripples: [], // { x, y, color, timer, duration }
   popups: [], // { x, y, text, color, timer, duration }
   warning: null, // { col, row, message, timer, duration }
   nodes: [
@@ -381,6 +382,13 @@ function update(dt) {
     state.warning.timer -= dt;
     if (state.warning.timer <= 0) {
       state.warning = null;
+    }
+  }
+  for (let i = state.ripples.length - 1; i >= 0; i--) {
+    const r = state.ripples[i];
+    r.timer -= dt;
+    if (r.timer <= 0) {
+      state.ripples.splice(i, 1);
     }
   }
   for (let i = state.popups.length - 1; i >= 0; i--) {
@@ -763,12 +771,49 @@ function drawPopups() {
   ctx.restore();
 }
 
+function drawRipples() {
+  if (!state.ripples.length) return;
+  ctx.save();
+  for (const r of state.ripples) {
+    const progress = 1 - r.timer / r.duration;
+    const radius = state.gridSize * (0.35 + progress * 0.65);
+    const alpha = Math.max(0, 1 - progress);
+    ctx.strokeStyle = r.color;
+    ctx.globalAlpha = alpha * 0.85;
+    ctx.lineWidth = 2.5 * (1 - progress * 0.5);
+    ctx.beginPath();
+    ctx.arc(r.x, r.y, radius, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function drawPlacedBuildings() {
   for (const b of state.placed.values()) {
     const x = b.col * state.gridSize;
     const y = b.row * state.gridSize;
     const lvl = b.level || 1;
+
+    // Smooth placement pop-in animation
+    const age = b.placedAt !== undefined ? state.elapsed - b.placedAt : 1;
+    const animDur = 0.22;
+    let scale = 1;
+    if (age < animDur) {
+      const t = age / animDur;
+      // Ease-out back overshoot
+      scale = 0.5 + 0.5 * (1 - Math.pow(1 - t, 3)) + Math.sin(t * Math.PI) * 0.1;
+    }
+
+    ctx.save();
+    if (scale !== 1) {
+      const cx = x + state.gridSize / 2;
+      const cy = y + state.gridSize / 2;
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+      ctx.translate(-cx, -cy);
+    }
     drawBuilding(ctx, b.typeId, x, y, state.gridSize, b.rotation || 0);
+    ctx.restore();
 
     // Upgrade visual indicator: glowing border + level pips
     if (lvl > 1) {
@@ -954,6 +999,7 @@ function draw() {
   drawRadar();
   drawTacticalNodes();
   drawBuildZone();
+  drawRipples();
   drawPlacedBuildings();
   drawAdjacencyLinks();
   drawHoverPreview();
@@ -1215,8 +1261,18 @@ canvas.addEventListener("click", (e) => {
     typeId: state.selectedBuilding.id,
     rotation: state.rotation,
     level: 1,
+    placedAt: state.elapsed,
   };
   state.placed.set(cellKey(col, row), placedBuilding);
+
+  // Expanding placement success ripple
+  state.ripples.push({
+    x: col * state.gridSize + state.gridSize / 2,
+    y: row * state.gridSize + state.gridSize / 2,
+    color: state.selectedBuilding.color,
+    timer: 0.45,
+    duration: 0.45,
+  });
 
   // Trigger floating bonus indicators for compatible adjacent neighbors
   let bonusOffset = 0;
