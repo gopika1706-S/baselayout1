@@ -127,7 +127,8 @@ const state = {
   levelFailed: false,
   timeRemaining: null, // number in seconds for timed levels, null for unlimited
   buildZone: null, // { minCol, maxCol, minRow, maxRow } or null for full grid
-  obstacles: new Set(), // "col,row" keys for blocked cells
+  obstacles: new Set(), // "col,row" keys for static blocked cells
+  movingBlockers: [], // [{ startCol, endCol, startRow, endRow, speed, phase, curCol, curRow }]
   popups: [], // { x, y, text, color, timer, duration }
   warning: null, // { col, row, message, timer, duration }
   nodes: [
@@ -322,6 +323,15 @@ function formatTime(seconds) {
 function update(dt) {
   state.elapsed += dt;
 
+  // Continuously update moving blocker positions smoothly
+  if (state.mode === "playing" && state.movingBlockers.length > 0) {
+    for (const mb of state.movingBlockers) {
+      const t = 0.5 - 0.5 * Math.cos(state.elapsed * mb.speed + mb.phase);
+      mb.curCol = mb.startCol + (mb.endCol - mb.startCol) * t;
+      mb.curRow = mb.startRow + (mb.endRow - mb.startRow) * t;
+    }
+  }
+
   // Countdown timer for timed levels (e.g., Level 2)
   if (
     state.mode === "playing" &&
@@ -500,9 +510,18 @@ function isInsideBuildZone(col, row) {
   return col >= minCol && col <= maxCol && row >= minRow && row <= maxRow;
 }
 
+function isCellBlockedByMover(col, row) {
+  for (const mb of state.movingBlockers) {
+    if (Math.round(mb.curCol) === col && Math.round(mb.curRow) === row) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function isCellOccupied(col, row) {
   const key = cellKey(col, row);
-  return state.placed.has(key) || state.obstacles.has(key);
+  return state.placed.has(key) || state.obstacles.has(key) || isCellBlockedByMover(col, row);
 }
 
 function triggerWarning(col, row, message) {
@@ -748,6 +767,28 @@ function drawBuildZone() {
     ctx.stroke();
   }
 
+  // Draw smoothly animated moving blockers
+  for (const mb of state.movingBlockers) {
+    const mx = mb.curCol * state.gridSize;
+    const my = mb.curRow * state.gridSize;
+    const s = state.gridSize;
+
+    ctx.fillStyle = "rgba(239, 68, 68, 0.25)";
+    ctx.fillRect(mx + 1, my + 1, s - 2, s - 2);
+
+    ctx.fillStyle = "rgba(185, 28, 28, 0.88)";
+    ctx.strokeStyle = "#fca5a5";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(mx + 5, my + 5, s - 10, s - 10, 7);
+    ctx.fill();
+    ctx.stroke();
+
+    // Inner hazard bar
+    ctx.fillStyle = "#fef2f2";
+    ctx.fillRect(mx + s * 0.28, my + s * 0.44, s * 0.44, s * 0.12);
+  }
+
   ctx.restore();
 }
 
@@ -886,6 +927,7 @@ levelCards.forEach((card) => {
 function setupBuildZoneForLevel(id) {
   const cfg = LEVEL_CONFIGS[id];
   state.obstacles.clear();
+  state.movingBlockers = [];
 
   if (!cfg || !cfg.zoneCols || !cfg.zoneRows) {
     state.buildZone = null;
@@ -909,6 +951,30 @@ function setupBuildZoneForLevel(id) {
     state.obstacles.add(cellKey(midCol + 1, midRow));
     state.obstacles.add(cellKey(minCol + 2, minRow + 1));
     state.obstacles.add(cellKey(maxCol - 2, maxRow - 1));
+
+    // Smoothly patrolling moving blockers inside the build zone
+    state.movingBlockers = [
+      {
+        startCol: minCol,
+        endCol: maxCol,
+        startRow: minRow + 2,
+        endRow: minRow + 2,
+        speed: 0.75,
+        phase: 0,
+        curCol: minCol,
+        curRow: minRow + 2,
+      },
+      {
+        startCol: minCol + 3,
+        endCol: minCol + 3,
+        startRow: minRow,
+        endRow: maxRow,
+        speed: 0.9,
+        phase: Math.PI / 2,
+        curCol: minCol + 3,
+        curRow: minRow,
+      },
+    ];
   }
 }
 
