@@ -4,6 +4,8 @@ const ctx = canvas.getContext("2d");
 const menuOverlay = document.getElementById("menu-overlay");
 const hudOverlay = document.getElementById("hud-overlay");
 const startBtn = document.getElementById("start-btn");
+const pauseBtn = document.getElementById("pause-btn");
+const restartBtn = document.getElementById("restart-btn");
 const backBtn = document.getElementById("back-btn");
 const levelCards = document.querySelectorAll(".level-card");
 const selectedLevelLabel = document.getElementById("selected-level-label");
@@ -471,6 +473,11 @@ function showEndOverlay(won) {
     } else {
       nextLevelBtn.querySelector("span").textContent = "Retry Level " + id + " ↻";
     }
+  }
+  if (won) {
+    state.mode = "won";
+  } else {
+    state.mode = "lost";
   }
   victoryOverlay.classList.remove("hidden");
 }
@@ -1052,6 +1059,25 @@ if (keepPlayingBtn) {
     if (victoryOverlay) victoryOverlay.classList.add("hidden");
   });
 }
+
+  if (pauseBtn) {
+    pauseBtn.addEventListener("click", () => {
+      if (state.mode === "playing") {
+        state.mode = "paused";
+        pauseBtn.textContent = "▶ Resume";
+      } else if (state.mode === "paused") {
+        state.mode = "playing";
+        pauseBtn.textContent = "❚❚ Pause";
+      }
+    });
+  }
+
+  if (restartBtn) {
+    restartBtn.addEventListener("click", () => {
+      if (pauseBtn) pauseBtn.textContent = "❚❚ Pause";
+      startLevel(state.selectedLevel);
+    });
+  }
 
 backBtn.addEventListener("click", () => {
   state.mode = "menu";
