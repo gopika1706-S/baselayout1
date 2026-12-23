@@ -21,6 +21,8 @@ const victoryOverlay = document.getElementById("victory-overlay");
 const victoryTarget = document.getElementById("victory-target");
 const victoryScore = document.getElementById("victory-score");
 const nextLevelBtn = document.getElementById("next-level-btn");
+const overlayRestartBtn = document.getElementById("overlay-restart-btn");
+const overlayMenuBtn = document.getElementById("overlay-menu-btn");
 const keepPlayingBtn = document.getElementById("keep-playing-btn");
 const trainingGuide = document.getElementById("training-guide");
 const trainingDismiss = document.getElementById("training-dismiss");
@@ -1054,8 +1056,28 @@ if (nextLevelBtn) {
   });
 }
 
+if (overlayRestartBtn) {
+  overlayRestartBtn.addEventListener("click", () => {
+    if (pauseBtn) pauseBtn.textContent = "❚❚ Pause";
+    startLevel(state.selectedLevel);
+  });
+}
+
+if (overlayMenuBtn) {
+  overlayMenuBtn.addEventListener("click", () => {
+    state.mode = "menu";
+    state.hoverCell = null;
+    if (pauseBtn) pauseBtn.textContent = "❚❚ Pause";
+    if (trainingGuide) trainingGuide.classList.add("hidden");
+    if (victoryOverlay) victoryOverlay.classList.add("hidden");
+    hudOverlay.classList.add("hidden");
+    menuOverlay.classList.remove("hidden");
+  });
+}
+
 if (keepPlayingBtn) {
   keepPlayingBtn.addEventListener("click", () => {
+    state.mode = "playing";
     if (victoryOverlay) victoryOverlay.classList.add("hidden");
   });
 }
