@@ -93,11 +93,15 @@ const BUILDINGS = [
 ];
 
 const ADJACENCY_RULES = [
+  { a: "factory", b: "power-plant", points: 18, label: "Overclocked Grid", color: "#fb923c" },
   { a: "house", b: "power-plant", points: 15, label: "Powered Home", color: "#fbbf24" },
   { a: "farm", b: "storage", points: 15, label: "Fresh Storage", color: "#a3e635" },
-  { a: "factory", b: "power-plant", points: 12, label: "Powered Industry", color: "#fb923c" },
-  { a: "factory", b: "storage", points: 10, label: "Supply Link", color: "#38bdf8" },
-  { a: "house", b: "farm", points: 10, label: "Food Access", color: "#34d399" },
+  { a: "factory", b: "storage", points: 14, label: "Supply Link", color: "#38bdf8" },
+  { a: "house", b: "farm", points: 12, label: "Food Access", color: "#34d399" },
+  { a: "power-plant", b: "storage", points: 10, label: "Battery Reserve", color: "#facc15" },
+  { a: "house", b: "house", points: 8, label: "Neighborhood", color: "#6ee7b7" },
+  { a: "farm", b: "farm", points: 8, label: "Harvest Belt", color: "#bef264" },
+  { a: "factory", b: "house", points: 6, label: "Workforce Hub", color: "#fdba74" },
 ];
 
 const ORTHO_DIRS = [
@@ -430,7 +434,7 @@ function updateTrainingGuide() {
 const PLACEMENT_POINTS = 10;
 const LEVEL_CONFIGS = {
   1: { target: 100, timeLimit: null, zoneCols: null, zoneRows: null },
-  2: { target: 180, timeLimit: 90, zoneCols: 10, zoneRows: 6 },
+  2: { target: 220, timeLimit: 90, zoneCols: 10, zoneRows: 6 },
 };
 
 function getLevelTarget(id) {
