@@ -102,7 +102,7 @@
       <div class="hud-bar">
         <div class="hud-left">
           <span class="badge" id="hud-level">SECTOR 01 · OUTPOST ALPHA</span>
-          <span class="hud-stat">STATUS: <strong class="accent">PLANNING</strong></span>
+          <span class="hud-stat">TIME: <strong class="accent" id="hud-time">NO LIMIT</strong></span>
           <span class="hud-stat">SCORE: <strong class="accent" id="hud-score">0</strong></span>
           <span class="hud-stat">BONUS: <strong class="accent" id="hud-bonus">+0</strong></span>
         </div>
@@ -110,6 +110,23 @@
           <button type="button" id="back-btn" class="btn-secondary">← Back to Menu</button>
         </div>
       </div>
+
+      <!-- Level 1 Beginner Training Guide -->
+      <aside id="training-guide" class="training-guide hidden" aria-label="Beginner Training Guide">
+        <div class="training-guide-header">
+          <span class="badge">TRAINING · LEVEL 1</span>
+          <button type="button" id="training-dismiss" class="guide-close" aria-label="Hide guide">✕</button>
+        </div>
+        <p class="training-intro">No time limit. Click any empty tile to build and learn adjacency bonuses:</p>
+        <ul class="training-steps">
+          <li id="step-first"><span class="step-check">○</span> Place your first building on the grid</li>
+          <li id="step-house-power"><span class="step-check">○</span> Place a <strong>House</strong> next to a <strong>Power Plant</strong> (+15)</li>
+          <li id="step-farm-storage"><span class="step-check">○</span> Place a <strong>Farm</strong> next to a <strong>Storage Building</strong> (+15)</li>
+        </ul>
+        <div id="training-complete" class="training-complete hidden">
+          ✓ Training Complete! Keep experimenting or right-click to remove buildings.
+        </div>
+      </aside>
 
       <!-- Building Selection Panel -->
       <section class="building-panel" aria-label="Building Selection">
