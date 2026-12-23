@@ -13,6 +13,8 @@ const hudScore = document.getElementById("hud-score");
 const hudTargetWrap = document.getElementById("hud-target-wrap");
 const hudTarget = document.getElementById("hud-target");
 const hudBonus = document.getElementById("hud-bonus");
+const hudSelectedBuilding = document.getElementById("hud-selected-building");
+const hudBuildingCount = document.getElementById("hud-building-count");
 const victoryOverlay = document.getElementById("victory-overlay");
 const victoryTarget = document.getElementById("victory-target");
 const victoryScore = document.getElementById("victory-score");
@@ -251,6 +253,8 @@ function drawBuilding(targetCtx, typeId, x, y, size) {
 
 function updateBuildingInfo(b) {
   selectedBuildingLabel.textContent = `Selected: ${b.name}`;
+  if (hudSelectedBuilding) hudSelectedBuilding.textContent = b.name;
+  if (hudBuildingCount) hudBuildingCount.textContent = String(BUILDINGS.length);
   buildingInfo.style.setProperty("--info-color", b.color);
   infoName.textContent = b.name;
   infoRole.textContent = b.role;
