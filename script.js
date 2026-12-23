@@ -8,6 +8,46 @@ const backBtn = document.getElementById("back-btn");
 const levelCards = document.querySelectorAll(".level-card");
 const selectedLevelLabel = document.getElementById("selected-level-label");
 const hudLevel = document.getElementById("hud-level");
+const buildingList = document.getElementById("building-list");
+const selectedBuildingLabel = document.getElementById("selected-building-label");
+
+const BUILDINGS = [
+  {
+    id: "power-plant",
+    name: "Power Plant",
+    role: "Power",
+    color: "#f59e0b",
+    secondary: "#fef3c7",
+  },
+  {
+    id: "house",
+    name: "House",
+    role: "Housing",
+    color: "#10b981",
+    secondary: "#d1fae5",
+  },
+  {
+    id: "factory",
+    name: "Factory",
+    role: "Industry",
+    color: "#f97316",
+    secondary: "#ffedd5",
+  },
+  {
+    id: "farm",
+    name: "Farm",
+    role: "Food",
+    color: "#84cc16",
+    secondary: "#ecfccb",
+  },
+  {
+    id: "storage",
+    name: "Storage Building",
+    role: "Storage",
+    color: "#38bdf8",
+    secondary: "#e0f2fe",
+  },
+];
 
 const state = {
   width: 0,
@@ -21,6 +61,8 @@ const state = {
     name: "Outpost Alpha",
     diff: "Easy",
   },
+  selectedBuilding: BUILDINGS[0],
+  hoverCell: null,
   nodes: [
     { rx: 0.14, ry: 0.22, label: "RELAY-A" },
     { rx: 0.86, ry: 0.2, label: "RELAY-B" },
@@ -29,6 +71,153 @@ const state = {
     { rx: 0.5, ry: 0.5, label: "CORE", isCore: true },
   ],
 };
+
+function drawBuilding(targetCtx, typeId, x, y, size) {
+  const b = BUILDINGS.find((item) => item.id === typeId);
+  if (!b) return;
+
+  const pad = size * 0.14;
+  const w = size - pad * 2;
+  const h = size - pad * 2;
+  const left = x + pad;
+  const top = y + pad;
+  const cx = x + size / 2;
+  const cy = y + size / 2;
+
+  targetCtx.save();
+
+  // Soft base plate
+  targetCtx.fillStyle = "rgba(8, 17, 30, 0.75)";
+  targetCtx.strokeStyle = b.color;
+  targetCtx.lineWidth = Math.max(1.5, size * 0.045);
+  targetCtx.beginPath();
+  targetCtx.roundRect(left, top, w, h, size * 0.12);
+  targetCtx.fill();
+  targetCtx.stroke();
+
+  if (typeId === "power-plant") {
+    // Turbine / lightning bolt core
+    targetCtx.fillStyle = b.color;
+    targetCtx.beginPath();
+    targetCtx.moveTo(cx + w * 0.06, top + h * 0.16);
+    targetCtx.lineTo(cx - w * 0.2, cy + h * 0.04);
+    targetCtx.lineTo(cx + w * 0.02, cy + h * 0.04);
+    targetCtx.lineTo(cx - w * 0.06, top + h * 0.84);
+    targetCtx.lineTo(cx + w * 0.2, cy - h * 0.04);
+    targetCtx.lineTo(cx - w * 0.02, cy - h * 0.04);
+    targetCtx.closePath();
+    targetCtx.fill();
+  } else if (typeId === "house") {
+    // Pitched roof
+    targetCtx.fillStyle = b.color;
+    targetCtx.beginPath();
+    targetCtx.moveTo(cx, top + h * 0.16);
+    targetCtx.lineTo(left + w * 0.82, cy - h * 0.02);
+    targetCtx.lineTo(left + w * 0.18, cy - h * 0.02);
+    targetCtx.closePath();
+    targetCtx.fill();
+
+    // Walls
+    targetCtx.fillStyle = b.secondary;
+    targetCtx.fillRect(left + w * 0.25, cy - h * 0.02, w * 0.5, h * 0.36);
+
+    // Door
+    targetCtx.fillStyle = "#064e3b";
+    targetCtx.fillRect(cx - w * 0.08, cy + h * 0.14, w * 0.16, h * 0.2);
+  } else if (typeId === "factory") {
+    // Smokestack
+    targetCtx.fillStyle = b.secondary;
+    targetCtx.fillRect(left + w * 0.64, top + h * 0.18, w * 0.14, h * 0.28);
+
+    // Sawtooth roof + main hall
+    targetCtx.fillStyle = b.color;
+    targetCtx.beginPath();
+    targetCtx.moveTo(left + w * 0.16, top + h * 0.82);
+    targetCtx.lineTo(left + w * 0.16, cy - h * 0.04);
+    targetCtx.lineTo(left + w * 0.42, top + h * 0.36);
+    targetCtx.lineTo(left + w * 0.42, cy - h * 0.04);
+    targetCtx.lineTo(left + w * 0.68, top + h * 0.36);
+    targetCtx.lineTo(left + w * 0.84, top + h * 0.36);
+    targetCtx.lineTo(left + w * 0.84, top + h * 0.82);
+    targetCtx.closePath();
+    targetCtx.fill();
+
+    // Windows
+    targetCtx.fillStyle = b.secondary;
+    targetCtx.fillRect(left + w * 0.24, cy + h * 0.12, w * 0.14, h * 0.12);
+    targetCtx.fillRect(left + w * 0.46, cy + h * 0.12, w * 0.14, h * 0.12);
+  } else if (typeId === "farm") {
+    // Crop rows
+    targetCtx.strokeStyle = b.color;
+    targetCtx.lineWidth = Math.max(2, size * 0.07);
+    targetCtx.lineCap = "round";
+    for (let i = 0; i < 3; i++) {
+      const ry = top + h * (0.28 + i * 0.22);
+      targetCtx.beginPath();
+      targetCtx.moveTo(left + w * 0.18, ry);
+      targetCtx.lineTo(left + w * 0.82, ry);
+      targetCtx.stroke();
+    }
+  } else if (typeId === "storage") {
+    // Warehouse crate blocks
+    targetCtx.fillStyle = b.color;
+    targetCtx.fillRect(left + w * 0.18, top + h * 0.24, w * 0.64, h * 0.56);
+
+    targetCtx.strokeStyle = b.secondary;
+    targetCtx.lineWidth = Math.max(1.5, size * 0.045);
+    targetCtx.strokeRect(left + w * 0.26, top + h * 0.34, w * 0.48, h * 0.36);
+
+    // Cross brace
+    targetCtx.beginPath();
+    targetCtx.moveTo(left + w * 0.26, top + h * 0.52);
+    targetCtx.lineTo(left + w * 0.74, top + h * 0.52);
+    targetCtx.stroke();
+  }
+
+  targetCtx.restore();
+}
+
+function renderBuildingPanel() {
+  buildingList.innerHTML = "";
+
+  BUILDINGS.forEach((b) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "building-card" + (b.id === state.selectedBuilding.id ? " selected" : "");
+    btn.style.setProperty("--b-color", b.color);
+    btn.setAttribute("role", "radio");
+    btn.setAttribute("aria-checked", String(b.id === state.selectedBuilding.id));
+
+    const preview = document.createElement("canvas");
+    preview.className = "building-preview";
+    preview.width = 44;
+    preview.height = 44;
+    drawBuilding(preview.getContext("2d"), b.id, 0, 0, 44);
+
+    const name = document.createElement("span");
+    name.className = "building-name";
+    name.textContent = b.name;
+
+    const role = document.createElement("span");
+    role.className = "building-role";
+    role.textContent = b.role;
+
+    btn.append(preview, name, role);
+
+    btn.addEventListener("click", () => {
+      state.selectedBuilding = b;
+      selectedBuildingLabel.textContent = `Selected: ${b.name}`;
+      document.querySelectorAll(".building-card").forEach((card) => {
+        card.classList.remove("selected");
+        card.setAttribute("aria-checked", "false");
+      });
+      btn.classList.add("selected");
+      btn.setAttribute("aria-checked", "true");
+    });
+
+    buildingList.appendChild(btn);
+  });
+}
 
 function resizeCanvas() {
   const dpr = window.devicePixelRatio || 1;
@@ -164,6 +353,18 @@ function drawTacticalNodes() {
   }
 }
 
+function drawHoverPreview() {
+  if (state.mode !== "playing" || !state.hoverCell || !state.selectedBuilding) return;
+  const { col, row } = state.hoverCell;
+  const x = col * state.gridSize;
+  const y = row * state.gridSize;
+
+  ctx.save();
+  ctx.globalAlpha = 0.65;
+  drawBuilding(ctx, state.selectedBuilding.id, x, y, state.gridSize);
+  ctx.restore();
+}
+
 function draw() {
   const { width, height } = state;
 
@@ -184,6 +385,7 @@ function draw() {
   drawGrid();
   drawRadar();
   drawTacticalNodes();
+  drawHoverPreview();
 }
 
 function gameLoop(timestamp) {
@@ -225,10 +427,24 @@ startBtn.addEventListener("click", () => {
 
 backBtn.addEventListener("click", () => {
   state.mode = "menu";
+  state.hoverCell = null;
   hudOverlay.classList.add("hidden");
   menuOverlay.classList.remove("hidden");
 });
 
+canvas.addEventListener("mousemove", (e) => {
+  if (state.mode !== "playing") return;
+  const rect = canvas.getBoundingClientRect();
+  const col = Math.floor((e.clientX - rect.left) / state.gridSize);
+  const row = Math.floor((e.clientY - rect.top) / state.gridSize);
+  state.hoverCell = { col, row };
+});
+
+canvas.addEventListener("mouseleave", () => {
+  state.hoverCell = null;
+});
+
 window.addEventListener("resize", resizeCanvas);
+renderBuildingPanel();
 resizeCanvas();
 requestAnimationFrame(gameLoop);

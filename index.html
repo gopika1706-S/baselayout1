@@ -97,15 +97,26 @@
       </div>
     </div>
 
-    <!-- In-Game Minimal HUD -->
+    <!-- In-Game HUD -->
     <div id="hud-overlay" class="hud hidden" aria-label="Game HUD">
-      <div class="hud-left">
-        <span class="badge" id="hud-level">SECTOR 01 · OUTPOST ALPHA</span>
-        <span class="hud-stat">STATUS: <strong class="accent">PLANNING</strong></span>
+      <div class="hud-bar">
+        <div class="hud-left">
+          <span class="badge" id="hud-level">SECTOR 01 · OUTPOST ALPHA</span>
+          <span class="hud-stat">STATUS: <strong class="accent">PLANNING</strong></span>
+        </div>
+        <div class="hud-right">
+          <button type="button" id="back-btn" class="btn-secondary">← Back to Menu</button>
+        </div>
       </div>
-      <div class="hud-right">
-        <button type="button" id="back-btn" class="btn-secondary">← Back to Menu</button>
-      </div>
+
+      <!-- Building Selection Panel -->
+      <section class="building-panel" aria-label="Building Selection">
+        <div class="building-panel-header">
+          <span>Buildings</span>
+          <span id="selected-building-label" class="muted">Selected: Power Plant</span>
+        </div>
+        <div class="building-list" id="building-list" role="radiogroup" aria-label="Available buildings"></div>
+      </section>
     </div>
   </div>
 
