@@ -170,7 +170,10 @@
       <section class="building-panel" aria-label="Building Selection">
         <div class="building-panel-header">
           <span>Buildings</span>
-          <span id="selected-building-label" class="muted">Selected: Power Plant</span>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <button type="button" id="rotate-btn" class="btn-secondary" style="padding:4px 10px;font-size:11px;">↻ Rotate (<span id="rotation-label">0°</span>)</button>
+            <span id="selected-building-label" class="muted">Selected: Power Plant</span>
+          </div>
         </div>
         <div class="building-list" id="building-list" role="radiogroup" aria-label="Available buildings"></div>
         <div class="building-info" id="building-info" aria-live="polite">

@@ -32,6 +32,8 @@ const stepHousePower = document.getElementById("step-house-power");
 const stepFarmStorage = document.getElementById("step-farm-storage");
 const buildingList = document.getElementById("building-list");
 const selectedBuildingLabel = document.getElementById("selected-building-label");
+const rotateBtn = document.getElementById("rotate-btn");
+const rotationLabel = document.getElementById("rotation-label");
 const buildingInfo = document.getElementById("building-info");
 const infoName = document.getElementById("info-name");
 const infoRole = document.getElementById("info-role");
@@ -130,6 +132,7 @@ const state = {
     diff: "Easy",
   },
   selectedBuilding: BUILDINGS[0],
+  rotation: 0, // 0, 90, 180, 270 degrees
   hoverCell: null,
   placed: new Map(), // "col,row" -> { col, row, typeId }
   score: 0,
@@ -151,7 +154,7 @@ const state = {
   ],
 };
 
-function drawBuilding(targetCtx, typeId, x, y, size) {
+function drawBuilding(targetCtx, typeId, x, y, size, rotationDeg = 0) {
   const b = BUILDINGS.find((item) => item.id === typeId);
   if (!b) return;
 
@@ -164,6 +167,11 @@ function drawBuilding(targetCtx, typeId, x, y, size) {
   const cy = y + size / 2;
 
   targetCtx.save();
+  if (rotationDeg) {
+    targetCtx.translate(cx, cy);
+    targetCtx.rotate((rotationDeg * Math.PI) / 180);
+    targetCtx.translate(-cx, -cy);
+  }
 
   // Soft base plate
   targetCtx.fillStyle = "rgba(8, 17, 30, 0.75)";
@@ -760,7 +768,7 @@ function drawPlacedBuildings() {
     const x = b.col * state.gridSize;
     const y = b.row * state.gridSize;
     const lvl = b.level || 1;
-    drawBuilding(ctx, b.typeId, x, y, state.gridSize);
+    drawBuilding(ctx, b.typeId, x, y, state.gridSize, b.rotation || 0);
 
     // Upgrade visual indicator: glowing border + level pips
     if (lvl > 1) {
@@ -883,7 +891,7 @@ function drawHoverPreview() {
     ctx.strokeRect(x + 1, y + 1, state.gridSize - 2, state.gridSize - 2);
 
     ctx.globalAlpha = 0.65;
-    drawBuilding(ctx, state.selectedBuilding.id, x, y, state.gridSize);
+    drawBuilding(ctx, state.selectedBuilding.id, x, y, state.gridSize, state.rotation);
   }
   ctx.restore();
 }
@@ -1205,6 +1213,8 @@ canvas.addEventListener("click", (e) => {
     col,
     row,
     typeId: state.selectedBuilding.id,
+    rotation: state.rotation,
+    level: 1,
   };
   state.placed.set(cellKey(col, row), placedBuilding);
 
@@ -1232,8 +1242,27 @@ canvas.addEventListener("contextmenu", (e) => {
   recalculateScore();
 });
 
+function rotateSelection(deltaDeg) {
+  state.rotation = (state.rotation + deltaDeg + 360) % 360;
+  if (rotationLabel) {
+    rotationLabel.textContent = `${state.rotation}°`;
+  }
+}
+
+if (rotateBtn) {
+  rotateBtn.addEventListener("click", () => rotateSelection(90));
+}
+
 window.addEventListener("keydown", (e) => {
   if (state.mode !== "playing") return;
+  if (e.key === "q" || e.key === "Q") {
+    rotateSelection(-90);
+    return;
+  }
+  if (e.key === "e" || e.key === "E") {
+    rotateSelection(90);
+    return;
+  }
   if (e.key === "r" || e.key === "R") {
     state.placed.clear();
     state.popups = [];
