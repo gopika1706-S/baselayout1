@@ -109,7 +109,9 @@
           <span class="hud-stat">SELECTED: <strong class="accent" id="hud-selected-building">Power Plant</strong></span>
           <span class="hud-stat">AVAILABLE: <strong class="accent" id="hud-building-count">5</strong></span>
         </div>
-        <div class="hud-right">
+        <div class="hud-right" style="display:flex;align-items:center;gap:8px;">
+          <button type="button" id="mute-btn" class="btn-secondary" title="Toggle Audio">🔊</button>
+          <input type="range" id="volume-slider" min="0" max="1" step="0.05" value="0.5" aria-label="Volume" style="width:68px;accent-color:#38bdf8;cursor:pointer;" />
           <button type="button" id="pause-btn" class="btn-secondary">❚❚ Pause</button>
           <button type="button" id="restart-btn" class="btn-secondary">↺ Restart</button>
           <button type="button" id="back-btn" class="btn-secondary">← Menu</button>

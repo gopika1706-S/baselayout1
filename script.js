@@ -4,6 +4,8 @@ const ctx = canvas.getContext("2d");
 const menuOverlay = document.getElementById("menu-overlay");
 const hudOverlay = document.getElementById("hud-overlay");
 const startBtn = document.getElementById("start-btn");
+const muteBtn = document.getElementById("mute-btn");
+const volumeSlider = document.getElementById("volume-slider");
 const pauseBtn = document.getElementById("pause-btn");
 const restartBtn = document.getElementById("restart-btn");
 const backBtn = document.getElementById("back-btn");
@@ -307,6 +309,7 @@ function renderBuildingPanel() {
 
     btn.addEventListener("click", () => {
       state.selectedBuilding = b;
+      audio.select();
       updateBuildingInfo(b);
       document.querySelectorAll(".building-card").forEach((card) => {
         card.classList.remove("selected");
@@ -495,8 +498,10 @@ function showEndOverlay(won) {
   }
   if (won) {
     state.mode = "won";
+    audio.win();
   } else {
     state.mode = "lost";
+    audio.lose();
   }
   victoryOverlay.classList.remove("hidden");
 }
@@ -579,7 +584,89 @@ function isCellOccupied(col, row) {
   return state.placed.has(key) || state.obstacles.has(key) || isCellBlockedByMover(col, row);
 }
 
+// --- Web Audio API Sound Effects & Ambient Music ---
+const audio = {
+  ctx: null,
+  master: null,
+  muted: false,
+  volume: 0.5,
+  musicTimer: null,
+  musicStep: 0,
+  ensure() {
+    if (!this.ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = this.muted ? 0 : this.volume;
+      this.master.connect(this.ctx.destination);
+      this.startMusic();
+    }
+    if (this.ctx.state === "suspended") this.ctx.resume();
+    return true;
+  },
+  setMuted(m) {
+    this.muted = m;
+    if (this.master) this.master.gain.value = m ? 0 : this.volume;
+    if (muteBtn) muteBtn.textContent = m ? "🔇" : "🔊";
+  },
+  setVolume(v) {
+    this.volume = Math.max(0, Math.min(1, v));
+    if (this.master && !this.muted) this.master.gain.value = this.volume;
+  },
+  tone(freq, dur, type = "sine", vol = 0.15, delay = 0) {
+    if (!this.ensure() || this.muted) return;
+    const t = this.ctx.currentTime + delay;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g);
+    g.connect(this.master);
+    osc.start(t);
+    osc.stop(t + dur + 0.02);
+  },
+  select() { this.tone(520, 0.07, "triangle", 0.12); },
+  place() { this.tone(330, 0.09, "triangle", 0.16); this.tone(495, 0.14, "sine", 0.14, 0.05); },
+  invalid() { this.tone(160, 0.16, "sawtooth", 0.1); this.tone(120, 0.18, "sawtooth", 0.09, 0.06); },
+  bonus() { this.tone(587, 0.12, "sine", 0.13); this.tone(880, 0.2, "triangle", 0.13, 0.07); },
+  win() {
+    [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.32, "triangle", 0.16, i * 0.09));
+  },
+  lose() {
+    [330, 277, 220].forEach((f, i) => this.tone(f, 0.28, "sawtooth", 0.08, i * 0.14));
+  },
+  startMusic() {
+    if (this.musicTimer) return;
+    const bass = [110, 110, 130.8, 98, 110, 110, 146.8, 130.8];
+    this.musicTimer = setInterval(() => {
+      if (!this.ctx || this.muted || state.mode !== "playing") return;
+      const freq = bass[this.musicStep % bass.length];
+      this.musicStep++;
+      this.tone(freq, 0.45, "sine", 0.045);
+    }, 650);
+  },
+};
+
+if (muteBtn) {
+  muteBtn.addEventListener("click", () => {
+    audio.ensure();
+    audio.setMuted(!audio.muted);
+  });
+}
+if (volumeSlider) {
+  volumeSlider.addEventListener("input", (e) => {
+    audio.ensure();
+    audio.setVolume(parseFloat(e.target.value));
+    if (audio.muted && parseFloat(e.target.value) > 0) audio.setMuted(false);
+  });
+}
+
 function triggerWarning(col, row, message) {
+  audio.invalid();
   state.warning = {
     col,
     row,
@@ -1264,6 +1351,7 @@ canvas.addEventListener("click", (e) => {
     placedAt: state.elapsed,
   };
   state.placed.set(cellKey(col, row), placedBuilding);
+  audio.place();
 
   // Expanding placement success ripple
   state.ripples.push({
@@ -1281,6 +1369,7 @@ canvas.addEventListener("click", (e) => {
     if (!nb) continue;
     const rule = getAdjacencyRule(placedBuilding.typeId, nb.typeId);
     if (rule) {
+      if (bonusOffset === 0) audio.bonus();
       spawnBonusPopup(col, row - bonusOffset * 0.45, `+${rule.points} ${rule.label}`, rule.color);
       bonusOffset += 1;
     }
