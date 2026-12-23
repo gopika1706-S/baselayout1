@@ -10,6 +10,13 @@ const selectedLevelLabel = document.getElementById("selected-level-label");
 const hudLevel = document.getElementById("hud-level");
 const buildingList = document.getElementById("building-list");
 const selectedBuildingLabel = document.getElementById("selected-building-label");
+const buildingInfo = document.getElementById("building-info");
+const infoName = document.getElementById("info-name");
+const infoRole = document.getElementById("info-role");
+const infoDesc = document.getElementById("info-desc");
+const infoCost = document.getElementById("info-cost");
+const infoOutput = document.getElementById("info-output");
+const infoSize = document.getElementById("info-size");
 
 const BUILDINGS = [
   {
@@ -18,6 +25,10 @@ const BUILDINGS = [
     role: "Power",
     color: "#f59e0b",
     secondary: "#fef3c7",
+    cost: "100",
+    output: "+20 Power",
+    size: "1×1",
+    description: "Generates electrical energy to keep your base structures running at full efficiency.",
   },
   {
     id: "house",
@@ -25,6 +36,10 @@ const BUILDINGS = [
     role: "Housing",
     color: "#10b981",
     secondary: "#d1fae5",
+    cost: "60",
+    output: "+5 Crew",
+    size: "1×1",
+    description: "Provides shelter for base personnel required to operate nearby facilities.",
   },
   {
     id: "factory",
@@ -32,6 +47,10 @@ const BUILDINGS = [
     role: "Industry",
     color: "#f97316",
     secondary: "#ffedd5",
+    cost: "140",
+    output: "+12 Materials",
+    size: "1×1",
+    description: "Processes raw supplies into structural materials for base expansion.",
   },
   {
     id: "farm",
@@ -39,6 +58,10 @@ const BUILDINGS = [
     role: "Food",
     color: "#84cc16",
     secondary: "#ecfccb",
+    cost: "75",
+    output: "+10 Food",
+    size: "1×1",
+    description: "Cultivates essential food rations to sustain your growing colony.",
   },
   {
     id: "storage",
@@ -46,6 +69,10 @@ const BUILDINGS = [
     role: "Storage",
     color: "#38bdf8",
     secondary: "#e0f2fe",
+    cost: "90",
+    output: "+50 Capacity",
+    size: "1×1",
+    description: "Expands warehouse space to safely stockpile excess food and materials.",
   },
 ];
 
@@ -177,6 +204,17 @@ function drawBuilding(targetCtx, typeId, x, y, size) {
   targetCtx.restore();
 }
 
+function updateBuildingInfo(b) {
+  selectedBuildingLabel.textContent = `Selected: ${b.name}`;
+  buildingInfo.style.setProperty("--info-color", b.color);
+  infoName.textContent = b.name;
+  infoRole.textContent = b.role;
+  infoDesc.textContent = b.description;
+  infoCost.textContent = b.cost;
+  infoOutput.textContent = b.output;
+  infoSize.textContent = b.size;
+}
+
 function renderBuildingPanel() {
   buildingList.innerHTML = "";
 
@@ -206,7 +244,7 @@ function renderBuildingPanel() {
 
     btn.addEventListener("click", () => {
       state.selectedBuilding = b;
-      selectedBuildingLabel.textContent = `Selected: ${b.name}`;
+      updateBuildingInfo(b);
       document.querySelectorAll(".building-card").forEach((card) => {
         card.classList.remove("selected");
         card.setAttribute("aria-checked", "false");
@@ -217,6 +255,8 @@ function renderBuildingPanel() {
 
     buildingList.appendChild(btn);
   });
+
+  updateBuildingInfo(state.selectedBuilding);
 }
 
 function resizeCanvas() {
