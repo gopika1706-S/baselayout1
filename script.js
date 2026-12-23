@@ -4,6 +4,9 @@ const ctx = canvas.getContext("2d");
 const menuOverlay = document.getElementById("menu-overlay");
 const hudOverlay = document.getElementById("hud-overlay");
 const startBtn = document.getElementById("start-btn");
+const continueBtn = document.getElementById("continue-btn");
+const saveBtn = document.getElementById("save-btn");
+const saveStatus = document.getElementById("save-status");
 const muteBtn = document.getElementById("mute-btn");
 const volumeSlider = document.getElementById("volume-slider");
 const pauseBtn = document.getElementById("pause-btn");
@@ -499,6 +502,7 @@ function showEndOverlay(won) {
   if (won) {
     state.mode = "won";
     audio.win();
+    saveProgress(false);
   } else {
     state.mode = "lost";
     audio.lose();
@@ -1417,6 +1421,93 @@ window.addEventListener("keydown", (e) => {
   }
 });
 
+// --- LocalStorage Save / Load System ---
+const SAVE_KEY = "g0616_base_layout_save";
+
+function getSaveData() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+function updateSaveUI() {
+  const saved = getSaveData();
+  if (continueBtn) {
+    continueBtn.disabled = !saved;
+    continueBtn.style.opacity = saved ? "1" : "0.5";
+  }
+}
+
+function saveProgress(showMessage = false) {
+  const prev = getSaveData() || {};
+  const completed = new Set(prev.completedLevels || []);
+  const unlocked = new Set(prev.unlockedLevels || [1]);
+
+  if (state.levelCompleted) {
+    completed.add(state.selectedLevel.id);
+    if (state.selectedLevel.id < 4) {
+      unlocked.add(state.selectedLevel.id + 1);
+    }
+  }
+
+  const payload = {
+    selectedLevel: state.selectedLevel,
+    completedLevels: Array.from(completed),
+    unlockedLevels: Array.from(unlocked),
+    score: state.score,
+    spentPoints: state.spentPoints,
+    timeRemaining: state.timeRemaining,
+    rotation: state.rotation,
+    placed: Array.from(state.placed.values()),
+    savedAt: Date.now(),
+  };
+
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+    updateSaveUI();
+    if (showMessage && saveStatus) {
+      saveStatus.textContent = "Progress saved to browser storage.";
+    }
+  } catch {
+    if (showMessage && saveStatus) {
+      saveStatus.textContent = "Unable to save progress.";
+    }
+  }
+}
+
+function loadProgress() {
+  const saved = getSaveData();
+  if (!saved) return;
+
+  const level = saved.selectedLevel || { id: 1, name: "Outpost Alpha", diff: "Easy" };
+  startLevel(level);
+
+  state.spentPoints = saved.spentPoints || 0;
+  state.rotation = saved.rotation || 0;
+  if (rotationLabel) rotationLabel.textContent = `${state.rotation}°`;
+
+  if (typeof saved.timeRemaining === "number") {
+    state.timeRemaining = saved.timeRemaining;
+    if (hudTime) hudTime.textContent = formatTime(state.timeRemaining);
+  }
+
+  state.placed.clear();
+  for (const b of saved.placed || []) {
+    state.placed.set(cellKey(b.col, b.row), { ...b, placedAt: state.elapsed - 1 });
+  }
+  recalculateScore();
+}
+
+if (saveBtn) {
+  saveBtn.addEventListener("click", () => saveProgress(true));
+}
+if (continueBtn) {
+  continueBtn.addEventListener("click", () => loadProgress());
+}
+
 window.addEventListener("resize", () => {
   resizeCanvas();
   if (state.mode === "playing" && state.selectedLevel.id === 2 && state.placed.size === 0) {
@@ -1424,5 +1515,6 @@ window.addEventListener("resize", () => {
   }
 });
 renderBuildingPanel();
+updateSaveUI();
 resizeCanvas();
 requestAnimationFrame(gameLoop);
