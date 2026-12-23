@@ -8,6 +8,7 @@ const backBtn = document.getElementById("back-btn");
 const levelCards = document.querySelectorAll(".level-card");
 const selectedLevelLabel = document.getElementById("selected-level-label");
 const hudLevel = document.getElementById("hud-level");
+const hudScore = document.getElementById("hud-score");
 const buildingList = document.getElementById("building-list");
 const selectedBuildingLabel = document.getElementById("selected-building-label");
 const buildingInfo = document.getElementById("building-info");
@@ -76,6 +77,21 @@ const BUILDINGS = [
   },
 ];
 
+const ADJACENCY_RULES = [
+  { a: "house", b: "power-plant", points: 15, label: "Powered Home", color: "#fbbf24" },
+  { a: "farm", b: "storage", points: 15, label: "Fresh Storage", color: "#a3e635" },
+  { a: "factory", b: "power-plant", points: 12, label: "Powered Industry", color: "#fb923c" },
+  { a: "factory", b: "storage", points: 10, label: "Supply Link", color: "#38bdf8" },
+  { a: "house", b: "farm", points: 10, label: "Food Access", color: "#34d399" },
+];
+
+const ORTHO_DIRS = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+];
+
 const state = {
   width: 0,
   height: 0,
@@ -91,6 +107,8 @@ const state = {
   selectedBuilding: BUILDINGS[0],
   hoverCell: null,
   placed: new Map(), // "col,row" -> { col, row, typeId }
+  score: 0,
+  popups: [], // { x, y, text, color, timer, duration }
   warning: null, // { col, row, message, timer, duration }
   nodes: [
     { rx: 0.14, ry: 0.22, label: "RELAY-A" },
@@ -282,6 +300,61 @@ function update(dt) {
       state.warning = null;
     }
   }
+  for (let i = state.popups.length - 1; i >= 0; i--) {
+    const p = state.popups[i];
+    p.timer -= dt;
+    p.y -= 28 * dt;
+    if (p.timer <= 0) {
+      state.popups.splice(i, 1);
+    }
+  }
+}
+
+function getAdjacencyRule(typeA, typeB) {
+  return ADJACENCY_RULES.find(
+    (r) => (r.a === typeA && r.b === typeB) || (r.a === typeB && r.b === typeA)
+  );
+}
+
+function getActiveAdjacencyLinks() {
+  const links = [];
+  const seen = new Set();
+
+  for (const b of state.placed.values()) {
+    for (const [dc, dr] of ORTHO_DIRS) {
+      const nb = state.placed.get(cellKey(b.col + dc, b.row + dr));
+      if (!nb) continue;
+
+      const pairKey = [cellKey(b.col, b.row), cellKey(nb.col, nb.row)].sort().join("|");
+      if (seen.has(pairKey)) continue;
+
+      const rule = getAdjacencyRule(b.typeId, nb.typeId);
+      if (rule) {
+        seen.add(pairKey);
+        links.push({ from: b, to: nb, rule });
+      }
+    }
+  }
+  return links;
+}
+
+function recalculateScore() {
+  const links = getActiveAdjacencyLinks();
+  state.score = links.reduce((sum, link) => sum + link.rule.points, 0);
+  if (hudScore) {
+    hudScore.textContent = String(state.score);
+  }
+}
+
+function spawnBonusPopup(col, row, text, color) {
+  state.popups.push({
+    x: col * state.gridSize + state.gridSize / 2,
+    y: row * state.gridSize + 6,
+    text,
+    color,
+    timer: 1.6,
+    duration: 1.6,
+  });
 }
 
 function cellKey(col, row) {
@@ -419,6 +492,71 @@ function drawTacticalNodes() {
   }
 }
 
+function drawAdjacencyLinks() {
+  const links = getActiveAdjacencyLinks();
+  if (!links.length) return;
+
+  ctx.save();
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([5, 4]);
+  ctx.lineDashOffset = -state.elapsed * 22;
+
+  for (const { from, to, rule } of links) {
+    const x1 = from.col * state.gridSize + state.gridSize / 2;
+    const y1 = from.row * state.gridSize + state.gridSize / 2;
+    const x2 = to.col * state.gridSize + state.gridSize / 2;
+    const y2 = to.row * state.gridSize + state.gridSize / 2;
+
+    ctx.strokeStyle = rule.color;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.stroke();
+
+    // Small midpoint badge
+    const mx = (x1 + x2) / 2;
+    const my = (y1 + y2) / 2;
+    ctx.setLineDash([]);
+    ctx.fillStyle = "rgba(8, 17, 30, 0.92)";
+    ctx.beginPath();
+    ctx.arc(mx, my, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = rule.color;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    ctx.fillStyle = rule.color;
+    ctx.font = "700 9px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`+${rule.points}`, mx, my + 0.5);
+    ctx.setLineDash([5, 4]);
+    ctx.lineWidth = 2.5;
+  }
+  ctx.restore();
+}
+
+function drawPopups() {
+  if (!state.popups.length) return;
+  ctx.save();
+  ctx.font = "800 13px system-ui, -apple-system, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  for (const p of state.popups) {
+    const alpha = Math.min(1, p.timer / (p.duration * 0.45));
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = "rgba(8, 17, 30, 0.85)";
+    const tw = ctx.measureText(p.text).width;
+    ctx.beginPath();
+    ctx.roundRect(p.x - tw / 2 - 8, p.y - 11, tw + 16, 22, 6);
+    ctx.fill();
+    ctx.fillStyle = p.color;
+    ctx.fillText(p.text, p.x, p.y);
+  }
+  ctx.restore();
+}
+
 function drawPlacedBuildings() {
   for (const b of state.placed.values()) {
     const x = b.col * state.gridSize;
@@ -523,7 +661,9 @@ function draw() {
   drawRadar();
   drawTacticalNodes();
   drawPlacedBuildings();
+  drawAdjacencyLinks();
   drawHoverPreview();
+  drawPopups();
   drawWarning();
 }
 
@@ -594,11 +734,25 @@ canvas.addEventListener("click", (e) => {
     return;
   }
 
-  state.placed.set(cellKey(col, row), {
+  const placedBuilding = {
     col,
     row,
     typeId: state.selectedBuilding.id,
-  });
+  };
+  state.placed.set(cellKey(col, row), placedBuilding);
+
+  // Trigger floating bonus indicators for compatible adjacent neighbors
+  let bonusOffset = 0;
+  for (const [dc, dr] of ORTHO_DIRS) {
+    const nb = state.placed.get(cellKey(col + dc, row + dr));
+    if (!nb) continue;
+    const rule = getAdjacencyRule(placedBuilding.typeId, nb.typeId);
+    if (rule) {
+      spawnBonusPopup(col, row - bonusOffset * 0.45, `+${rule.points} ${rule.label}`, rule.color);
+      bonusOffset += 1;
+    }
+  }
+  recalculateScore();
 });
 
 canvas.addEventListener("contextmenu", (e) => {
@@ -608,13 +762,16 @@ canvas.addEventListener("contextmenu", (e) => {
   const col = Math.floor((e.clientX - rect.left) / state.gridSize);
   const row = Math.floor((e.clientY - rect.top) / state.gridSize);
   state.placed.delete(cellKey(col, row));
+  recalculateScore();
 });
 
 window.addEventListener("keydown", (e) => {
   if (state.mode !== "playing") return;
   if (e.key === "r" || e.key === "R") {
     state.placed.clear();
+    state.popups = [];
     state.warning = null;
+    recalculateScore();
   }
 });
 
