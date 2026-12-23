@@ -327,17 +327,20 @@ kbd {
 
 .hud-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  padding: 16px 24px;
+  gap: 8px 16px;
+  padding: 14px 20px;
   background: linear-gradient(180deg, rgba(8, 17, 30, 0.9) 0%, rgba(8, 17, 30, 0) 100%);
   pointer-events: auto;
 }
 
 .hud-left {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
+  gap: 8px 14px;
 }
 
 .hud-stat {

@@ -1182,6 +1182,7 @@ function startLevel(level) {
   state.mode = "playing";
   state.placed.clear();
   state.spentPoints = 0;
+  state.ripples = [];
   state.popups = [];
   state.warning = null;
   state.levelCompleted = false;
@@ -1416,7 +1417,12 @@ window.addEventListener("keydown", (e) => {
   }
 });
 
-window.addEventListener("resize", resizeCanvas);
+window.addEventListener("resize", () => {
+  resizeCanvas();
+  if (state.mode === "playing" && state.selectedLevel.id === 2 && state.placed.size === 0) {
+    setupBuildZoneForLevel(2);
+  }
+});
 renderBuildingPanel();
 resizeCanvas();
 requestAnimationFrame(gameLoop);
