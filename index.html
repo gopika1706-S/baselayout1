@@ -9,7 +9,106 @@
 <body>
   <div id="game-container">
     <canvas id="gameCanvas" aria-label="G0616: Base Layout Game Canvas"></canvas>
+
+    <!-- Main Menu Overlay -->
+    <div id="menu-overlay" class="overlay">
+      <div class="menu-layout">
+        <!-- Left / Primary Panel -->
+        <section class="panel main-panel" aria-label="Main Menu">
+          <header class="title-block">
+            <span class="badge">G0616 · TACTICAL COMMAND</span>
+            <h1 class="game-title">BASE LAYOUT</h1>
+            <p class="subtitle">Plan your grid. Fortify your core. Hold the sector.</p>
+          </header>
+
+          <div class="section">
+            <div class="section-header">
+              <h2>Select Sector</h2>
+              <span id="selected-level-label" class="muted">Level 1 · Easy</span>
+            </div>
+            <div class="level-grid" id="level-grid" role="radiogroup" aria-label="Level selection">
+              <button type="button" class="level-card selected" data-level="1" data-name="Outpost Alpha" data-diff="Easy">
+                <span class="level-num">01</span>
+                <span class="level-name">Outpost Alpha</span>
+                <span class="level-tag easy">Easy</span>
+              </button>
+              <button type="button" class="level-card" data-level="2" data-name="Sector Bravo" data-diff="Medium">
+                <span class="level-num">02</span>
+                <span class="level-name">Sector Bravo</span>
+                <span class="level-tag medium">Medium</span>
+              </button>
+              <button type="button" class="level-card" data-level="3" data-name="Citadel Gamma" data-diff="Hard">
+                <span class="level-num">03</span>
+                <span class="level-name">Citadel Gamma</span>
+                <span class="level-tag hard">Hard</span>
+              </button>
+              <button type="button" class="level-card" data-level="4" data-name="Bastion Delta" data-diff="Expert">
+                <span class="level-num">04</span>
+                <span class="level-name">Bastion Delta</span>
+                <span class="level-tag expert">Expert</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="actions">
+            <button type="button" id="start-btn" class="btn-primary">
+              <span>▶ Start Mission</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Right / Instructions Panel -->
+        <aside class="panel instructions-panel" aria-label="Instructions">
+          <h2>Field Manual</h2>
+          <ul class="instruction-list">
+            <li>
+              <span class="icon">◆</span>
+              <div>
+                <strong>Build on the Grid</strong>
+                <p>Click open tiles to place walls, turrets, and supply relays.</p>
+              </div>
+            </li>
+            <li>
+              <span class="icon">⚡</span>
+              <div>
+                <strong>Connect Power</strong>
+                <p>Link outer structures to your central Command Core for full efficiency.</p>
+              </div>
+            </li>
+            <li>
+              <span class="icon">🛡</span>
+              <div>
+                <strong>Defend the Core</strong>
+                <p>Channel incoming waves through chokepoints before they breach.</p>
+              </div>
+            </li>
+            <li>
+              <span class="icon">↺</span>
+              <div>
+                <strong>Quick Controls</strong>
+                <p><kbd>Left Click</kbd> Place &nbsp;·&nbsp; <kbd>Right Click</kbd> Remove &nbsp;·&nbsp; <kbd>R</kbd> Reset</p>
+              </div>
+            </li>
+          </ul>
+          <div class="tip-box">
+            <strong>Tip:</strong> Balance defenses with power relays to unlock bonus score multipliers.
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <!-- In-Game Minimal HUD -->
+    <div id="hud-overlay" class="hud hidden" aria-label="Game HUD">
+      <div class="hud-left">
+        <span class="badge" id="hud-level">SECTOR 01 · OUTPOST ALPHA</span>
+        <span class="hud-stat">STATUS: <strong class="accent">PLANNING</strong></span>
+      </div>
+      <div class="hud-right">
+        <button type="button" id="back-btn" class="btn-secondary">← Back to Menu</button>
+      </div>
+    </div>
   </div>
+
   <script src="script.js"></script>
 </body>
 </html>
