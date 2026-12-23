@@ -104,6 +104,7 @@
           <span class="badge" id="hud-level">SECTOR 01 · OUTPOST ALPHA</span>
           <span class="hud-stat">TIME: <strong class="accent" id="hud-time">NO LIMIT</strong></span>
           <span class="hud-stat">SCORE: <strong class="accent" id="hud-score">0</strong></span>
+          <span class="hud-stat" id="hud-target-wrap">TARGET: <strong class="accent" id="hud-target">100</strong></span>
           <span class="hud-stat">BONUS: <strong class="accent" id="hud-bonus">+0</strong></span>
         </div>
         <div class="hud-right">
@@ -134,6 +135,26 @@
           ✓ Training Complete! Keep experimenting or right-click to remove buildings.
         </div>
       </aside>
+
+      <!-- Level Completion / Victory Overlay -->
+      <div id="victory-overlay" class="overlay hidden" aria-live="polite" aria-label="Level Complete">
+        <div class="panel victory-panel">
+          <span class="badge victory-badge">MISSION COMPLETE</span>
+          <h2 class="victory-title">Level 1 Cleared!</h2>
+          <p class="victory-text">
+            You reached the target score of <strong id="victory-target">100</strong> with a final score of
+            <strong id="victory-score" class="accent">0</strong>.
+          </p>
+          <div class="victory-actions">
+            <button type="button" id="next-level-btn" class="btn-primary">
+              <span>Proceed to Level 2 →</span>
+            </button>
+            <button type="button" id="keep-playing-btn" class="btn-secondary">
+              Keep Building
+            </button>
+          </div>
+        </div>
+      </div>
 
       <!-- Building Selection Panel -->
       <section class="building-panel" aria-label="Building Selection">

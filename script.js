@@ -10,7 +10,14 @@ const selectedLevelLabel = document.getElementById("selected-level-label");
 const hudLevel = document.getElementById("hud-level");
 const hudTime = document.getElementById("hud-time");
 const hudScore = document.getElementById("hud-score");
+const hudTargetWrap = document.getElementById("hud-target-wrap");
+const hudTarget = document.getElementById("hud-target");
 const hudBonus = document.getElementById("hud-bonus");
+const victoryOverlay = document.getElementById("victory-overlay");
+const victoryTarget = document.getElementById("victory-target");
+const victoryScore = document.getElementById("victory-score");
+const nextLevelBtn = document.getElementById("next-level-btn");
+const keepPlayingBtn = document.getElementById("keep-playing-btn");
 const trainingGuide = document.getElementById("training-guide");
 const trainingDismiss = document.getElementById("training-dismiss");
 const trainingComplete = document.getElementById("training-complete");
@@ -116,6 +123,7 @@ const state = {
   hoverCell: null,
   placed: new Map(), // "col,row" -> { col, row, typeId }
   score: 0,
+  level1Completed: false,
   popups: [], // { x, y, text, color, timer, duration }
   warning: null, // { col, row, message, timer, duration }
   nodes: [
@@ -374,6 +382,17 @@ function updateTrainingGuide() {
 }
 
 const PLACEMENT_POINTS = 10;
+const LEVEL_1_TARGET = 100;
+
+function checkLevel1Completion() {
+  if (state.selectedLevel.id !== 1 || state.level1Completed) return;
+  if (state.score >= LEVEL_1_TARGET) {
+    state.level1Completed = true;
+    if (victoryTarget) victoryTarget.textContent = String(LEVEL_1_TARGET);
+    if (victoryScore) victoryScore.textContent = String(state.score);
+    if (victoryOverlay) victoryOverlay.classList.remove("hidden");
+  }
+}
 
 function recalculateScore() {
   const placementPoints = state.placed.size * PLACEMENT_POINTS;
@@ -391,6 +410,7 @@ function recalculateScore() {
 
   if (state.selectedLevel.id === 1) {
     updateTrainingGuide();
+    checkLevel1Completion();
   }
 }
 
@@ -744,32 +764,65 @@ levelCards.forEach((card) => {
   });
 });
 
-startBtn.addEventListener("click", () => {
+function startLevel(level) {
+  state.selectedLevel = level;
   state.mode = "playing";
   state.placed.clear();
   state.popups = [];
   state.warning = null;
+  state.level1Completed = false;
 
-  const { id, name } = state.selectedLevel;
+  const { id, name, diff } = level;
   hudLevel.textContent = `SECTOR ${String(id).padStart(2, "0")} · ${name.toUpperCase()}`;
+  selectedLevelLabel.textContent = `Level ${id} · ${diff}`;
   if (hudTime) {
     hudTime.textContent = id === 1 ? "NO LIMIT" : "FREE PLAY";
   }
-
+  if (hudTargetWrap && hudTarget) {
+    hudTargetWrap.style.display = id === 1 ? "" : "none";
+    hudTarget.textContent = String(LEVEL_1_TARGET);
+  }
   if (trainingGuide) {
     trainingGuide.classList.toggle("hidden", id !== 1);
   }
+  if (victoryOverlay) {
+    victoryOverlay.classList.add("hidden");
+  }
+
+  // Sync menu level card selection
+  levelCards.forEach((c) => {
+    c.classList.toggle("selected", Number(c.dataset.level) === id);
+  });
 
   recalculateScore();
   menuOverlay.classList.add("hidden");
   hudOverlay.classList.remove("hidden");
+}
+
+startBtn.addEventListener("click", () => {
+  startLevel(state.selectedLevel);
 });
+
+if (nextLevelBtn) {
+  nextLevelBtn.addEventListener("click", () => {
+    startLevel({ id: 2, name: "Sector Bravo", diff: "Medium" });
+  });
+}
+
+if (keepPlayingBtn) {
+  keepPlayingBtn.addEventListener("click", () => {
+    if (victoryOverlay) victoryOverlay.classList.add("hidden");
+  });
+}
 
 backBtn.addEventListener("click", () => {
   state.mode = "menu";
   state.hoverCell = null;
   if (trainingGuide) {
     trainingGuide.classList.add("hidden");
+  }
+  if (victoryOverlay) {
+    victoryOverlay.classList.add("hidden");
   }
   hudOverlay.classList.add("hidden");
   menuOverlay.classList.remove("hidden");

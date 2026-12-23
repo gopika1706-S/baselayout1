@@ -615,6 +615,46 @@ kbd {
   border: 1px solid rgba(52, 211, 153, 0.35);
 }
 
+/* Victory Overlay */
+.victory-panel {
+  max-width: 420px;
+  width: 100%;
+  text-align: center;
+  border-color: rgba(52, 211, 153, 0.45);
+  pointer-events: auto;
+}
+
+.victory-badge {
+  color: var(--easy);
+  background: rgba(16, 185, 129, 0.14);
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+.victory-title {
+  font-size: 28px;
+  font-weight: 800;
+  margin-top: 12px;
+  color: #ffffff;
+}
+
+.victory-text {
+  margin-top: 10px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.victory-text .accent {
+  color: var(--easy);
+}
+
+.victory-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 22px;
+}
+
 /* Responsive */
 @media (max-width: 780px) {
   .overlay {
