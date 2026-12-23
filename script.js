@@ -90,6 +90,8 @@ const state = {
   },
   selectedBuilding: BUILDINGS[0],
   hoverCell: null,
+  placed: new Map(), // "col,row" -> { col, row, typeId }
+  warning: null, // { col, row, message, timer, duration }
   nodes: [
     { rx: 0.14, ry: 0.22, label: "RELAY-A" },
     { rx: 0.86, ry: 0.2, label: "RELAY-B" },
@@ -274,6 +276,30 @@ function resizeCanvas() {
 
 function update(dt) {
   state.elapsed += dt;
+  if (state.warning) {
+    state.warning.timer -= dt;
+    if (state.warning.timer <= 0) {
+      state.warning = null;
+    }
+  }
+}
+
+function cellKey(col, row) {
+  return `${col},${row}`;
+}
+
+function isCellOccupied(col, row) {
+  return state.placed.has(cellKey(col, row));
+}
+
+function triggerWarning(col, row, message) {
+  state.warning = {
+    col,
+    row,
+    message,
+    timer: 1.4,
+    duration: 1.4,
+  };
 }
 
 function drawGrid() {
@@ -393,15 +419,86 @@ function drawTacticalNodes() {
   }
 }
 
+function drawPlacedBuildings() {
+  for (const b of state.placed.values()) {
+    const x = b.col * state.gridSize;
+    const y = b.row * state.gridSize;
+    drawBuilding(ctx, b.typeId, x, y, state.gridSize);
+  }
+}
+
 function drawHoverPreview() {
   if (state.mode !== "playing" || !state.hoverCell || !state.selectedBuilding) return;
   const { col, row } = state.hoverCell;
   const x = col * state.gridSize;
   const y = row * state.gridSize;
+  const occupied = isCellOccupied(col, row);
 
   ctx.save();
-  ctx.globalAlpha = 0.65;
-  drawBuilding(ctx, state.selectedBuilding.id, x, y, state.gridSize);
+  if (occupied) {
+    // Red invalid-placement indicator over occupied cell
+    ctx.fillStyle = "rgba(239, 68, 68, 0.28)";
+    ctx.fillRect(x, y, state.gridSize, state.gridSize);
+    ctx.strokeStyle = "#ef4444";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1, y + 1, state.gridSize - 2, state.gridSize - 2);
+
+    ctx.beginPath();
+    ctx.moveTo(x + 10, y + 10);
+    ctx.lineTo(x + state.gridSize - 10, y + state.gridSize - 10);
+    ctx.moveTo(x + state.gridSize - 10, y + 10);
+    ctx.lineTo(x + 10, y + state.gridSize - 10);
+    ctx.strokeStyle = "rgba(254, 202, 202, 0.9)";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  } else {
+    // Valid empty-cell preview
+    ctx.fillStyle = "rgba(52, 211, 153, 0.14)";
+    ctx.fillRect(x, y, state.gridSize, state.gridSize);
+    ctx.strokeStyle = "rgba(52, 211, 153, 0.7)";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x + 1, y + 1, state.gridSize - 2, state.gridSize - 2);
+
+    ctx.globalAlpha = 0.65;
+    drawBuilding(ctx, state.selectedBuilding.id, x, y, state.gridSize);
+  }
+  ctx.restore();
+}
+
+function drawWarning() {
+  if (!state.warning) return;
+  const { col, row, message, timer, duration } = state.warning;
+  const alpha = Math.min(1, timer / (duration * 0.4));
+  const x = col * state.gridSize;
+  const y = row * state.gridSize;
+
+  ctx.save();
+  // Flashing cell border
+  ctx.strokeStyle = `rgba(248, 113, 113, ${alpha.toFixed(2)})`;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(x + 1.5, y + 1.5, state.gridSize - 3, state.gridSize - 3);
+
+  // Floating warning pill centered at top of canvas below HUD bar
+  ctx.font = "700 13px system-ui, -apple-system, sans-serif";
+  const textWidth = ctx.measureText(message).width;
+  const pillW = textWidth + 28;
+  const pillH = 34;
+  const pillX = (state.width - pillW) / 2;
+  const pillY = 72;
+
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = "rgba(127, 29, 29, 0.92)";
+  ctx.strokeStyle = "#f87171";
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(pillX, pillY, pillW, pillH, 8);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = "#fef2f2";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(message, state.width / 2, pillY + pillH / 2);
   ctx.restore();
 }
 
@@ -425,7 +522,9 @@ function draw() {
   drawGrid();
   drawRadar();
   drawTacticalNodes();
+  drawPlacedBuildings();
   drawHoverPreview();
+  drawWarning();
 }
 
 function gameLoop(timestamp) {
@@ -482,6 +581,41 @@ canvas.addEventListener("mousemove", (e) => {
 
 canvas.addEventListener("mouseleave", () => {
   state.hoverCell = null;
+});
+
+canvas.addEventListener("click", (e) => {
+  if (state.mode !== "playing" || !state.selectedBuilding) return;
+  const rect = canvas.getBoundingClientRect();
+  const col = Math.floor((e.clientX - rect.left) / state.gridSize);
+  const row = Math.floor((e.clientY - rect.top) / state.gridSize);
+
+  if (isCellOccupied(col, row)) {
+    triggerWarning(col, row, "Cell occupied — cannot place building here");
+    return;
+  }
+
+  state.placed.set(cellKey(col, row), {
+    col,
+    row,
+    typeId: state.selectedBuilding.id,
+  });
+});
+
+canvas.addEventListener("contextmenu", (e) => {
+  if (state.mode !== "playing") return;
+  e.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const col = Math.floor((e.clientX - rect.left) / state.gridSize);
+  const row = Math.floor((e.clientY - rect.top) / state.gridSize);
+  state.placed.delete(cellKey(col, row));
+});
+
+window.addEventListener("keydown", (e) => {
+  if (state.mode !== "playing") return;
+  if (e.key === "r" || e.key === "R") {
+    state.placed.clear();
+    state.warning = null;
+  }
 });
 
 window.addEventListener("resize", resizeCanvas);
